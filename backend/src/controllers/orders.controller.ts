@@ -4,31 +4,56 @@ import { fetchStripeShippingRates, createCheckout, getLineItems, getDeliveryMode
 import { getImageUrl } from '../lib/utils.js';
 import { sendEmail, sendOrderConfirmationEmail } from '../lib/email.js';
 
+function getSellingPrice(product: { price: number; isOnSale: boolean; salePrice: number | null; salePercentage: number | null }): number {
+    if (!product.isOnSale) return product.price;
+    if (product.salePrice && product.salePrice > 0 && product.salePrice < product.price) return product.salePrice;
+    if (product.salePercentage && product.salePercentage > 0 && product.salePercentage < 100) {
+        return product.price * (1 - product.salePercentage / 100);
+    }
+    return product.price;
+}
+
 export async function checkout(req: Request, res: Response) {
     const { items } = req.body;
     const user: any = (req as any).user;
     const relay = (req as any)?.relay;
-    const slugs = items.map((item: any) => item.slug);
 
-    for (const item of items) {
-        const product = await prisma.product.findUnique({ where: { slug: item.slug } });
-        if (!product || product.stock < item.quantity || product.hidden || product.unavailable || item.quantity < 1) {
-            return res.status(422).json({ error: `Le produit ${item.name} n'est plus disponible.` });
-        }
+    if (!Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: 'Panier vide ou invalide.' });
     }
 
+    const trustedItems = [];
+    for (const item of items) {
+        const slug = typeof item?.slug === 'string' ? item.slug : '';
+        const quantity = Number(item?.quantity);
+        const product = slug ? await prisma.product.findUnique({ where: { slug } }) : null;
+        if (!product || !Number.isInteger(quantity) || quantity < 1 || product.stock < quantity || product.hidden || product.unavailable) {
+            const label = product?.name ?? (slug || 'demandé');
+            return res.status(422).json({ error: `Le produit ${label} n'est plus disponible.` });
+        }
+        trustedItems.push({
+            slug: product.slug,
+            name: product.name,
+            price: getSellingPrice(product),
+            quantity,
+            image: product.images[0],
+        });
+    }
+
+    const slugs = trustedItems.map(item => item.slug);
     const shippings_rates = await fetchStripeShippingRates();
     const shipping_options = shippings_rates.map(rate => ({ shipping_rate: rate.id }));
 
-    const session = await createCheckout(user, shipping_options, relay, slugs, items);
+    const session = await createCheckout(user, shipping_options, relay, slugs, trustedItems);
     res.json({ url: session.url });
 }
 
 export async function getOrderBySessionId(req: Request, res: Response) {
     const sessionId = req.query.session_id as string;
+    const user = (req as any).user;
     if (!sessionId) return res.status(400).json({ error: 'Missing session_id' });
     try {
-        const order = await prisma.order.findFirst({ where: { stripeSessionId: sessionId }, include: { items: true }, orderBy: { createdAt: 'desc' } });
+        const order = await prisma.order.findFirst({ where: { stripeSessionId: sessionId, userId: user.id }, include: { items: true }, orderBy: { createdAt: 'desc' } });
         if (!order) return res.status(404).json({ error: 'Order not found' });
         res.json(order);
     } catch (err) {
@@ -39,9 +64,10 @@ export async function getOrderBySessionId(req: Request, res: Response) {
 
 export async function getOrder(req: Request, res: Response) {
     const orderId = Number(req.params.id);
+    const user = (req as any).user;
     if (!orderId) return res.status(400).json({ error: 'Missing or invalid order_id' });
     try {
-        const order = await prisma.order.findFirst({ where: { id: orderId }, include: { items: true } });
+        const order = await prisma.order.findFirst({ where: { id: orderId, userId: user.id }, include: { items: true } });
         if (!order) return res.status(404).json({ error: 'Order not found' });
         res.json(order);
     } catch (err) {
