@@ -6,9 +6,9 @@ interface GoogleMerchantConfig {
 }
 
 type ProductWithCategory = Product & {
-    category?: {
+    categories?: {
         name: string;
-    };
+    }[];
 };
 
 /**
@@ -85,7 +85,7 @@ function generateProductItem(
     const brand = brandName;
     const color = product.color;
     const material = product.material;
-    const productType = product.category?.name;
+    const productType = product.categories?.[0]?.name?.trim();
     const salePrice = product.isOnSale && product.salePrice
         ? `${product.salePrice.toFixed(2)} EUR`
         : null;

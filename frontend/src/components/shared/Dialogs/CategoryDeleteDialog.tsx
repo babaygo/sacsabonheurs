@@ -32,6 +32,9 @@ async function deleteCategory(id: number) {
 export function DeleteCategoryDialog({ category, onSuccess }: { category: Category, onSuccess: () => void }) {
     const [open, setOpen] = useState(false);
     const categoryId = category.id;
+    const products = category.products ?? [];
+    const deletedProducts = products.filter((p) => !p.categories?.some((cat) => cat.id !== categoryId));
+    const detachedProducts = products.filter((p) => p.categories?.some((cat) => cat.id !== categoryId));
 
     return (
         <Dialog open={open} onOpenChange={setOpen}>
@@ -48,19 +51,33 @@ export function DeleteCategoryDialog({ category, onSuccess }: { category: Catego
                         Êtes-vous sûr de vouloir supprimer cette catégorie ?
                     </DialogDescription>
                 </DialogHeader>
-                {category.products?.length > 0 ? (
-                    <div>
-                        <p>
-                            Cette catégorie sera définitivement supprimée, ainsi que les {category.products.length} produit(s) rattaché(s).
-                        </p>
-                        <div className="mt-4 space-y-1">
-                            <p className="font-semibold">Produits concernés :</p>
-                            <ul className="list-disc list-inside text-sm text-muted-foreground">
-                                {category.products.map((product) => (
-                                    <li key={product.id}>{product.name}</li>
-                                ))}
-                            </ul>
-                        </div>
+                {products.length > 0 ? (
+                    <div className="space-y-4">
+                        <p>Cette catégorie sera définitivement supprimée.</p>
+                        {deletedProducts.length > 0 && (
+                            <div className="space-y-1">
+                                <p className="font-semibold">
+                                    {deletedProducts.length} produit(s) uniquement dans cette catégorie, supprimé(s) :
+                                </p>
+                                <ul className="list-disc list-inside text-sm text-muted-foreground">
+                                    {deletedProducts.map((product) => (
+                                        <li key={product.id}>{product.name}</li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                        {detachedProducts.length > 0 && (
+                            <div className="space-y-1">
+                                <p className="font-semibold">
+                                    {detachedProducts.length} produit(s) conservé(s) dans leurs autres catégories :
+                                </p>
+                                <ul className="list-disc list-inside text-sm text-muted-foreground">
+                                    {detachedProducts.map((product) => (
+                                        <li key={product.id}>{product.name}</li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
                     </div>
                 ) : (
                     <p>Cette catégorie sera définitivement supprimée.</p>

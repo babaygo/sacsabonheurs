@@ -4,6 +4,22 @@ import { prisma } from '../lib/prisma.js';
 import { uploadToR2, cfImageUrl, deleteImagesFromR2 } from '../lib/bucket.js';
 import { sendBackInStockEmail } from '../lib/email.js';
 
+const includeCategories = { categories: { orderBy: { id: 'asc' as const } } };
+
+function toStringArray(raw: unknown): string[] {
+    const values = Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw];
+    return values.map((v) => String(v).trim());
+}
+
+function alignAlts(alts: string[], count: number): string[] {
+    return Array.from({ length: count }, (_, i) => alts[i] ?? '');
+}
+
+function parseCategoryIds(raw: unknown): number[] {
+    const values = Array.isArray(raw) ? raw : raw === undefined || raw === null || raw === '' ? [] : [raw];
+    return [...new Set(values.flatMap((v) => String(v).split(',')).map((v) => parseInt(v, 10)).filter((v) => !isNaN(v)))];
+}
+
 /**
  * Prévient par email les visiteurs inscrits à l'alerte de retour d'un produit,
  * puis marque ces alertes comme notifiées. Les erreurs d'envoi n'interrompent
@@ -38,12 +54,12 @@ export async function getProducts(req: Request, res: Response) {
 
         const baseWhere = isAdmin && !visibleOnly ? {} : { hidden: false };
         const where = categorySlug && categorySlug !== 'all'
-            ? { ...baseWhere, category: { slug: categorySlug } }
+            ? { ...baseWhere, categories: { some: { slug: categorySlug } } }
             : baseWhere;
 
         const products = await prisma.product.findMany({
             where,
-            include: { category: true },
+            include: includeCategories,
             orderBy: { createdAt: 'desc' },
             skip,
             take: limit,
@@ -63,7 +79,7 @@ export async function getAdminProductById(req: Request, res: Response) {
     const id = Number(req.params.id);
 
     try {
-        const product = await prisma.product.findUnique({ where: { id }, include: { category: true } });
+        const product = await prisma.product.findUnique({ where: { id }, include: includeCategories });
         if (!product) return res.status(404).json({ error: 'Produit introuvable' });
         res.json(product);
     } catch (error) {
@@ -75,7 +91,7 @@ export async function getAdminProductById(req: Request, res: Response) {
 export async function getProductBySlug(req: Request, res: Response) {
     const { slug } = req.params;
     try {
-        const product = await prisma.product.findUnique({ where: { slug }, include: { category: true } });
+        const product = await prisma.product.findUnique({ where: { slug }, include: includeCategories });
         if (!product) return res.status(404).json({ error: 'Produit non trouvé' });
         res.json(product);
     } catch (err) {
@@ -85,9 +101,10 @@ export async function getProductBySlug(req: Request, res: Response) {
 }
 
 export async function getProductsByCategory(req: Request, res: Response) {
-    const categoryId = Number(req.params.categoryId);
+    const categoryIds = parseCategoryIds(req.params.categoryId);
+    if (categoryIds.length === 0) return res.status(400).json({ error: 'Catégorie invalide' });
     try {
-        const products = await prisma.product.findMany({ where: { categoryId }, include: { category: true } });
+        const products = await prisma.product.findMany({ where: { categories: { some: { id: { in: categoryIds } } } }, include: includeCategories });
         if (!products) return res.status(404).json({ error: 'Produits non trouvés' });
         res.json(products);
     } catch (err) {
@@ -99,10 +116,13 @@ export async function getProductsByCategory(req: Request, res: Response) {
 export async function createProduct(req: Request, res: Response) {
     try {
         const {
-            name, slug, description, metaDescription, price, categoryId,
+            name, slug, description, metaDescription, price,
             stock, weight, height, lenght, width, hidden, unavailable, color, material,
             collectionId,
         } = req.body;
+
+        const categoryIds = parseCategoryIds(req.body.categoryIds);
+        if (categoryIds.length === 0) return res.status(400).json({ error: 'Au moins une catégorie est requise' });
 
         const existingSlug = await prisma.product.findUnique({ where: { slug } });
         if (existingSlug) return res.status(400).json({ error: 'Ce slug existe déjà' });
@@ -127,8 +147,9 @@ export async function createProduct(req: Request, res: Response) {
                 height: parseFloat(height),
                 lenght: parseFloat(lenght),
                 width: parseFloat(width),
-                categoryId: parseInt(categoryId),
+                categories: { connect: categoryIds.map((id) => ({ id })) },
                 images: cfUrls,
+                imageAlts: alignAlts(toStringArray(req.body.imageAlts), cfUrls.length),
                 hidden: hidden === 'true',
                 unavailable: unavailable === 'true',
                 color,
@@ -154,9 +175,12 @@ export async function updateProduct(req: Request, res: Response) {
     const { id } = req.params;
     const {
         name, slug, description, metaDescription, price, stock,
-        weight, height, lenght, width, categoryId, hidden, unavailable, color, material,
+        weight, height, lenght, width, hidden, unavailable, color, material,
         isOnSale, salePrice, salePercentage, collectionId,
     } = req.body;
+
+    const categoryIds = parseCategoryIds(req.body.categoryIds);
+    if (categoryIds.length === 0) return res.status(400).json({ error: 'Au moins une catégorie est requise' });
 
     try {
         const previous = await prisma.product.findUnique({ where: { id: parseInt(id) } });
@@ -187,6 +211,10 @@ export async function updateProduct(req: Request, res: Response) {
         const cfKept = keptImages.map((url: string) => cfImageUrl(url));
 
         const finalImages = [...cfKept, ...cfUploaded].slice(0, 7);
+        const finalAlts = [
+            ...alignAlts(toStringArray(req.body.keptImageAlts), cfKept.length),
+            ...alignAlts(toStringArray(req.body.imageAlts), cfUploaded.length),
+        ].slice(0, 7);
 
         const product = await prisma.product.update({
             where: { id: parseInt(id) },
@@ -201,8 +229,9 @@ export async function updateProduct(req: Request, res: Response) {
                 height: parseFloat(height),
                 lenght: parseFloat(lenght),
                 width: parseFloat(width),
-                categoryId: parseInt(categoryId),
+                categories: { set: categoryIds.map((id) => ({ id })) },
                 images: finalImages,
+                imageAlts: finalAlts,
                 hidden: hidden === 'true' ? true : false,
                 unavailable: unavailable === 'true' ? true : false,
                 color,
@@ -212,6 +241,7 @@ export async function updateProduct(req: Request, res: Response) {
                 salePercentage: salePercentage ? parseFloat(salePercentage) : null,
                 collectionId: collectionId && collectionId !== 'null' && collectionId !== '' ? parseInt(collectionId) : null,
             },
+            include: includeCategories,
         });
 
         // Le produit redevient achetable après avoir été « indisponible »

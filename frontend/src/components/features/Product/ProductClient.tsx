@@ -17,11 +17,13 @@ import { useProductsByCategory } from "@/hooks/useProductsByCategory";
 import { Spinner } from "@/components/ui/spinner";
 import { calculateSalePrice, formatPrice } from "@/lib/utils/priceCalculator";
 import { normalizeRichTextContent } from "@/lib/utils/richText";
+import { productImageAlt } from "@/lib/utils/productImageAlt";
 
 export default function ProductClient({ initialProduct, slug }: { initialProduct: Product; slug: string }) {
     const { product: liveProduct, loadingProduct, errorProduct } = useProductBySlug(slug);
     const product = !initialProduct?.hidden ? liveProduct ?? initialProduct : initialProduct;
-    const { products: similarProductsRaw, loadingProducts, errorProducts } = useProductsByCategory(product.categoryId);
+    const primaryCategory = product.categories?.[0];
+    const { products: similarProductsRaw, loadingProducts, errorProducts } = useProductsByCategory(product.categories?.map((cat) => cat.id) ?? []);
 
     const isAvailable = (p: Product) => p.stock > 0 && !p.unavailable;
     const similarProducts = similarProductsRaw
@@ -96,8 +98,8 @@ export default function ProductClient({ initialProduct, slug }: { initialProduct
                 items={[
                     { label: "Accueil", href: "/" },
                     { label: "Boutique", href: "/boutique" },
-                    ...(product?.category?.name && product?.category?.slug
-                        ? [{ label: product.category.name, href: `/category/${product.category.slug}` }]
+                    ...(primaryCategory?.name && primaryCategory?.slug
+                        ? [{ label: primaryCategory.name, href: `/category/${primaryCategory.slug}` }]
                         : []),
                     { label: product?.name! },
                 ]}
@@ -110,7 +112,7 @@ export default function ProductClient({ initialProduct, slug }: { initialProduct
                             key={i}
                             images={product.images}
                             index={i}
-                            alt={`${product.name} ${i + 1}`}
+                            alt={productImageAlt(product, i)}
                         />
                     ))}
                 </div>
@@ -123,7 +125,7 @@ export default function ProductClient({ initialProduct, slug }: { initialProduct
                                     <div className="relative w-full aspect-square overflow-hidden">
                                         <CfImage
                                             src={src}
-                                            alt={`${product.name} ${i + 1}`}
+                                            alt={productImageAlt(product, i)}
                                             fill
                                             sizes="100vw"
                                             className="object-cover"
@@ -189,14 +191,14 @@ export default function ProductClient({ initialProduct, slug }: { initialProduct
                                 elle redeviendra disponible à l'achat en ligne.
                             </p>
                             <RestockNotifyForm slug={product.slug} />
-                            {product?.category?.slug && (
+                            {primaryCategory?.slug && (
                                 <p className="text-sm text-gray-700">
                                     En attendant, découvrez les{" "}
                                     <Link
-                                        href={`/category/${product.category.slug}`}
+                                        href={`/category/${primaryCategory.slug}`}
                                         className="font-semibold text-primary underline underline-offset-2 hover:text-accent"
                                     >
-                                        {product.category.name.trim().toLowerCase()} disponibles
+                                        {primaryCategory.name.trim().toLowerCase()} disponibles
                                     </Link>
                                     .
                                 </p>
@@ -231,7 +233,7 @@ export default function ProductClient({ initialProduct, slug }: { initialProduct
                                         <div className="relative w-full aspect-square max-w-[450px] overflow-hidden group">
                                             <CfImage
                                                 src={p.images[0]}
-                                                alt={p.name}
+                                                alt={productImageAlt(p, 0, p.name)}
                                                 sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 20vw"
                                                 fill
                                                 className="object-cover block transition-opacity duration-300"

@@ -2,17 +2,19 @@ import { useEffect, useState } from "react";
 import { Product } from "@/types/Product";
 import { getBaseUrl } from "@/lib/utils/getBaseUrl";
 
-export function useProductsByCategory(categoryId: number) {
+export function useProductsByCategory(categoryIds: number[]) {
     const [products, setProducts] = useState<Product[]>([]);
     const [loadingProducts, setLoadingProducts] = useState(true);
     const [errorProducts, setErrorProducts] = useState<string | null>(null);
 
+    const categoryKey = categoryIds.join(",");
+
     useEffect(() => {
-        if (!categoryId) return;
+        if (!categoryKey) return;
 
         async function fetchProductsByCategory() {
             try {
-                const res = await fetch(`${getBaseUrl()}/api/products/category/${categoryId}`, { cache: "no-store" });
+                const res = await fetch(`${getBaseUrl()}/api/products/category/${categoryKey}`, { cache: "no-store" });
                 if (!res.ok) {
                     return [];
                 }
@@ -26,7 +28,7 @@ export function useProductsByCategory(categoryId: number) {
         }
 
         fetchProductsByCategory();
-    }, [categoryId]);
+    }, [categoryKey]);
 
     return { products, loadingProducts, errorProducts };
 }

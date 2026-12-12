@@ -50,7 +50,7 @@ export function useProductList({
         let result = products;
 
         if (categorySlug && categorySlug !== "all") {
-            result = result.filter((p) => p.category?.slug === categorySlug);
+            result = result.filter((p) => p.categories?.some((cat) => cat.slug === categorySlug));
         }
 
         if (selectedCollection && selectedCollection !== "all") {

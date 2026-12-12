@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Select, SelectContent, SelectItem, SelectTrigger, } from "@/components/ui/select";
 import { ImageUploader } from "@/components/shared/ImageUploader";
+import { MultiSelect } from "@/components/shared/MultiSelect";
 import toast from "react-hot-toast";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -41,7 +42,6 @@ const emptyProduct = {
     height: 0,
     lenght: 0,
     width: 0,
-    categoryId: 0,
     collectionId: null as number | null,
     color: "",
     material: "",
@@ -62,15 +62,14 @@ export function ProductDialog({
     const [files, setFiles] = useState<File[]>([]);
     const [keptImages, setKeptImages] = useState<string[]>([]);
     const [removeImages, setRemoveImages] = useState<string[]>([]);
+    const [keptAlts, setKeptAlts] = useState<Record<string, string>>({});
+    const [fileAlts, setFileAlts] = useState<Map<File, string>>(new Map());
     const [saleError, setSaleError] = useState<string>("");
     const [isLoading, setIsLoading] = useState(false);
     const [restockAlerts, setRestockAlerts] = useState<RestockAlert[]>([]);
+    const [categoryIds, setCategoryIds] = useState<number[]>([]);
 
     const isEditMode = !!product;
-
-    const selectedCategory = categories.find(
-        (cat) => cat.id === form.categoryId
-    );
 
     const selectedCollection = collections.find(
         (col) => col.id === form.collectionId
@@ -80,16 +79,21 @@ export function ProductDialog({
         if (open) {
             if (isEditMode && product) {
                 setForm(product);
+                setCategoryIds(product.categories?.map((cat) => cat.id) ?? []);
                 setKeptImages(product.images as string[]);
+                setKeptAlts(Object.fromEntries(product.images.map((url, i) => [url, product.imageAlts?.[i] ?? ""])));
                 setRemoveImages([]);
                 getRestockAlerts(product.id).then((r) => setRestockAlerts(r.alerts));
             } else {
                 setForm(emptyProduct);
+                setCategoryIds([]);
                 setKeptImages([]);
+                setKeptAlts({});
                 setRemoveImages([]);
                 setRestockAlerts([]);
             }
             setFiles([]);
+            setFileAlts(new Map());
             setSaleError("");
             setIsLoading(false);
         }
@@ -155,6 +159,11 @@ export function ProductDialog({
             return;
         }
 
+        if (categoryIds.length === 0) {
+            toast.error("Sélectionnez au moins une catégorie.");
+            return;
+        }
+
         if (form.isOnSale) {
             const validation = validateSalePrice(form.price as number, form.salePrice, form.salePercentage);
             if (!validation.valid) {
@@ -169,13 +178,16 @@ export function ProductDialog({
         try {
             const formData = new FormData();
             Object.entries(form).forEach(([key, value]) => {
+                if (key === "categories" || key === "imageAlts") return;
                 const val = typeof value === "boolean" ? (value ? "true" : "false") : String(value ?? "");
                 formData.append(key, val);
             });
+            categoryIds.forEach((id) => formData.append("categoryIds", String(id)));
 
             if (isEditMode && product) {
                 keptImages.forEach((url) => {
                     formData.append("keptImages", url);
+                    formData.append("keptImageAlts", keptAlts[url] ?? "");
                 });
                 removeImages.forEach((url) => {
                     formData.append("removedImages", url);
@@ -184,6 +196,7 @@ export function ProductDialog({
 
             files.forEach((file) => {
                 formData.append("images", file);
+                formData.append("imageAlts", fileAlts.get(file) ?? "");
             });
 
             if (isEditMode && product) {
@@ -487,27 +500,19 @@ export function ProductDialog({
                         </div>
 
                         <Field>
-                            <FieldLabel>Catégorie</FieldLabel>
-                            <Select
+                            <FieldLabel>Catégories</FieldLabel>
+                            <MultiSelect
+                                options={categories.map((cat) => ({ value: String(cat.id), label: cat.name }))}
+                                selected={categoryIds.map(String)}
+                                onChange={(values) => setCategoryIds(values.map(Number))}
+                                placeholder="Choisir une ou plusieurs catégories"
                                 disabled={isLoading}
-                                onValueChange={(value) =>
-                                    handleChange("categoryId", parseInt(value))
-                                }
-                                value={String(form.categoryId || "")}
-                            >
-                                <SelectTrigger>
-                                    {selectedCategory
-                                        ? selectedCategory.name
-                                        : "Choisir une catégorie"}
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {categories.map((cat) => (
-                                        <SelectItem key={cat.id} value={String(cat.id)}>
-                                            {cat.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            />
+                            {categoryIds.length > 1 && (
+                                <p className="text-xs text-muted-foreground">
+                                    Catégorie principale (fil d&apos;Ariane, Google) : {categories.find((cat) => cat.id === Math.min(...categoryIds))?.name}
+                                </p>
+                            )}
                         </Field>
 
                         {collections.length > 0 && (
@@ -539,24 +544,35 @@ export function ProductDialog({
 
                         <Field>
                             <FieldLabel>Photos</FieldLabel>
+                            <p className="text-xs text-muted-foreground">
+                                <strong>Balise alt</strong> : pour chaque photo, décrivez ce qu&apos;on y voit (ex. : « Sac cabas en liège naturel, vue de face »).
+                                Utile pour le référencement Google Images et l&apos;accessibilité. Laissée vide, la balise alt sera « nom du produit + numéro ».
+                            </p>
                             {isEditMode && keptImages.length > 0 && (
-                                <ul className="mt-2 text-sm">
+                                <ul className="mt-2 space-y-3 text-sm">
                                     {keptImages.map((url, i) => (
-                                        <li
-                                            key={i}
-                                            className="flex justify-between items-center text-muted-foreground"
-                                        >
-                                            <span className="truncate">
-                                                {url.split("/").pop()}
-                                            </span>
-                                            <button
-                                                type="button"
+                                        <li key={url} className="space-y-1">
+                                            <div className="flex justify-between items-center text-muted-foreground">
+                                                <span className="truncate">
+                                                    {url.split("/").pop()}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    disabled={isLoading}
+                                                    onClick={() => removeImage(url)}
+                                                    className="text-red-500 text-xs hover:underline disabled:opacity-50"
+                                                >
+                                                    Supprimer
+                                                </button>
+                                            </div>
+                                            <span className="block text-xs font-medium">Balise alt</span>
+                                            <Input
+                                                value={keptAlts[url] ?? ""}
                                                 disabled={isLoading}
-                                                onClick={() => removeImage(url)}
-                                                className="text-red-500 text-xs hover:underline disabled:opacity-50"
-                                            >
-                                                Supprimer
-                                            </button>
+                                                placeholder={`${form.name || "Nom du produit"} ${i + 1}`}
+                                                aria-label={`Balise alt de ${url.split("/").pop()}`}
+                                                onChange={(e) => setKeptAlts((prev) => ({ ...prev, [url]: e.target.value }))}
+                                            />
                                         </li>
                                     ))}
                                 </ul>
@@ -570,6 +586,26 @@ export function ProductDialog({
                                     }
                                 }} maxFiles={7} />
                             </div>
+                            {files.length > 0 && (
+                                <ul className="mt-2 space-y-3 text-sm">
+                                    {files.map((file, j) => (
+                                        <li key={`${file.name}-${j}`} className="space-y-1">
+                                            <span className="block truncate text-muted-foreground">{file.name}</span>
+                                            <span className="block text-xs font-medium">Balise alt</span>
+                                            <Input
+                                                value={fileAlts.get(file) ?? ""}
+                                                disabled={isLoading}
+                                                placeholder={`${form.name || "Nom du produit"} ${keptImages.length + j + 1}`}
+                                                aria-label={`Balise alt de ${file.name}`}
+                                                onChange={(e) => {
+                                                    const value = e.target.value;
+                                                    setFileAlts((prev) => new Map(prev).set(file, value));
+                                                }}
+                                            />
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </Field>
 
                         <Button type="submit" disabled={isLoading} className="w-full">

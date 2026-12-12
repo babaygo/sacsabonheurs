@@ -5,6 +5,7 @@ import { SITE_URL, BRAND_NAME } from "@/lib/seo/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cfImageUrl, OG_IMAGE_WIDTH } from "@/lib/utils/cfImage";
+import { productImageAlt } from "@/lib/utils/productImageAlt";
 
 export const revalidate = 3600;
 
@@ -37,12 +38,13 @@ function buildBreadcrumbSchema(product: Product) {
         { "@type": "ListItem", position: 2, name: "Boutique", item: `${SITE_URL}/boutique` },
     ];
 
-    if (product?.category?.name && product?.category?.slug) {
+    const primaryCategory = product?.categories?.[0];
+    if (primaryCategory?.name && primaryCategory?.slug) {
         items.push({
             "@type": "ListItem",
             position: items.length + 1,
-            name: product.category.name,
-            item: `${SITE_URL}/category/${product.category.slug}`,
+            name: primaryCategory.name,
+            item: `${SITE_URL}/category/${primaryCategory.slug}`,
         });
     }
     items.push({
@@ -71,7 +73,7 @@ function buildProductSchema(product: Product) {
         description: buildSchemaDescription(product?.description, product?.name),
         image: images,
         sku: product?.id ? String(product.id) : undefined,
-        category: product?.category?.name || undefined,
+        category: product?.categories?.[0]?.name || undefined,
         color: product?.color || undefined,
         material: product?.material || undefined,
         brand: { "@type": "Brand", name: BRAND_NAME },
@@ -130,7 +132,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     const product = await getProductBySlug(slug);
 
     const fallbackDescription = product
-        ? `Découvrez ${product.name}, pièce unique artisanale fabriquée à la main. ${product.category?.name ? `Retrouvez nos ${product.category.name} dans notre boutique.` : "Livraison soignée depuis notre boutique en ligne."}`
+        ? `Découvrez ${product.name}, pièce unique artisanale fabriquée à la main. ${product.categories?.[0]?.name ? `Retrouvez nos ${product.categories[0].name} dans notre boutique.` : "Livraison soignée depuis notre boutique en ligne."}`
         : undefined;
 
     const title = product ? `${product.name} — pièce unique artisanale` : "Produit introuvable - Sacs à Bonheurs";
@@ -141,8 +143,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     }
 
     const images = (Array.isArray(product.images) ? product.images : [])
-        .filter(Boolean)
-        .map((url) => ({ url: cfImageUrl(url, OG_IMAGE_WIDTH), alt: product.name }));
+        .map((url, i) => ({ url, alt: productImageAlt(product, i, product.name) }))
+        .filter((image) => Boolean(image.url))
+        .map((image) => ({ ...image, url: cfImageUrl(image.url, OG_IMAGE_WIDTH) }));
 
     return {
         title,

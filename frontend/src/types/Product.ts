@@ -17,8 +17,8 @@ export interface Product {
     lenght: number;
     width: number;
     images: string[];
-    categoryId: number;
-    category: Category;
+    imageAlts?: string[];
+    categories: Category[];
     orderItems: OrderItem[];
     createdAt: Date;
     updatedAt: Date;

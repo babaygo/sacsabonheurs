@@ -3,7 +3,7 @@ import { prisma } from '../lib/prisma.js';
 
 export async function getCategories(req: Request, res: Response) {
     try {
-        const categories = await prisma.category.findMany({ include: { products: true } });
+        const categories = await prisma.category.findMany({ include: { products: { include: { categories: { select: { id: true } } } } } });
         res.json(categories);
     } catch (error) {
         console.error('Erreur récupération catégories :', error);
@@ -41,8 +41,10 @@ export async function deleteCategory(req: Request, res: Response) {
     try {
         const category = await prisma.category.findUnique({ where: { id } });
         if (!category) return res.status(404).json({ error: 'Catégorie introuvable' });
-        await prisma.product.deleteMany({ where: { categoryId: id } });
-        await prisma.category.delete({ where: { id } });
+        await prisma.$transaction([
+            prisma.product.deleteMany({ where: { categories: { every: { id }, some: { id } } } }),
+            prisma.category.delete({ where: { id } }),
+        ]);
         res.json({ message: 'Catégorie supprimé avec succès' });
     } catch (error) {
         console.error('Erreur suppression catégorie :', error);

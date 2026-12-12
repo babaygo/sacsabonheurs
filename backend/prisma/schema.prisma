@@ -36,8 +36,8 @@ model Product {
   lenght         Float       @default(0)
   width          Float       @default(0)
   images         String[]
-  categoryId     Int
-  category       Category    @relation(fields: [categoryId], references: [id])
+  imageAlts      String[]    @default([])
+  categories     Category[]
   orderItems     OrderItem[]
   createdAt      DateTime    @default(now())
   updatedAt      DateTime    @updatedAt

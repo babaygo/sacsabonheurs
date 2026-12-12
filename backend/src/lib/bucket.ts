@@ -1,5 +1,5 @@
 import { S3Client, PutObjectCommand, DeleteObjectsCommand } from "@aws-sdk/client-s3";
-import { createHash } from "crypto";
+import { randomBytes } from "crypto";
 
 export const s3 = new S3Client({
     region: "auto",
@@ -12,17 +12,17 @@ export const s3 = new S3Client({
 
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
 
-export function versionedKey(originalname: string, buffer: Buffer, folder?: string): string {
-    const hash = createHash("sha256").update(buffer).digest("hex").slice(0, 8);
+export function versionedKey(originalname: string, folder?: string): string {
+    const suffix = randomBytes(6).toString("hex");
     const dot = originalname.lastIndexOf(".");
     const base = dot > 0 ? originalname.slice(0, dot) : originalname;
     const ext = dot > 0 ? originalname.slice(dot) : "";
-    const name = `${base}-${hash}${ext}`;
+    const name = `${base}-${suffix}${ext}`;
     return folder ? `${folder}/${name}` : name;
 }
 
 export async function uploadToR2(file: Express.Multer.File, folder?: string): Promise<string> {
-    const key = versionedKey(file.originalname, file.buffer, folder);
+    const key = versionedKey(file.originalname, folder);
     try {
         await s3.send(new PutObjectCommand({
             Bucket: process.env.R2_BUCKET!,

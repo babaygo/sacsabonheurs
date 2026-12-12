@@ -6,6 +6,7 @@ import { Carousel, CarouselContent, CarouselItem } from "@/components/ui/carouse
 import { useState, useEffect } from "react";
 import type { CarouselApi } from "@/components/ui/carousel";
 import { calculateSalePrice, formatPrice } from "@/lib/utils/priceCalculator";
+import { productImageAlt } from "@/lib/utils/productImageAlt";
 
 const DEFAULT_SIZES = "(max-width: 767px) 100vw, (max-width: 1023px) 50vw, 25vw";
 
@@ -46,7 +47,7 @@ export default function PreviewProduct({
             <div className="hidden md:block relative w-full aspect-square max-w-[450px] overflow-hidden">
                 <CfImage
                     src={product.images[0]}
-                    alt={product.name}
+                    alt={productImageAlt(product, 0, product.name)}
                     sizes={sizes}
                     priority={priority}
                     fill
@@ -56,7 +57,7 @@ export default function PreviewProduct({
                 {product.images[1] && (
                     <CfImage
                         src={product.images[1]}
-                        alt={`${product.name} — autre vue`}
+                        alt={productImageAlt(product, 1, `${product.name} — autre vue`)}
                         sizes={sizes}
                         fill
                         className="object-cover block transition-opacity duration-300 opacity-0 group-hover:opacity-100"
@@ -77,7 +78,7 @@ export default function PreviewProduct({
                                     <div className="relative w-full aspect-square">
                                         <CfImage
                                             src={image}
-                                            alt={`${product.name} ${index + 1}`}
+                                            alt={productImageAlt(product, index)}
                                             sizes={sizes}
                                             priority={priority && index === 0}
                                             fill
