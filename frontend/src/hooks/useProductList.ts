@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Product } from "@/types/Product";
 import { SortOption } from "@/lib/constants/SortOptions";
-import { useProductsContext } from "@/contexts/ProductsContext";
+import { getBaseUrl } from "@/lib/utils/getBaseUrl";
+
+const PAGE_SIZE = 24;
 
 interface UseProductListOptions {
     initialProducts: Product[];
@@ -11,6 +13,27 @@ interface UseProductListOptions {
     hideOutOfStock?: boolean;
 }
 
+async function fetchProductPage(page: number, category?: string | null) {
+    const params = new URLSearchParams({
+        limit: String(PAGE_SIZE),
+        visibleOnly: "true",
+    });
+    if (page > 0) params.append("skip", String(page * PAGE_SIZE));
+    if (category && category !== "all") params.append("category", category);
+
+    const res = await fetch(`${getBaseUrl()}/api/products?${params.toString()}`, {
+        cache: "no-store",
+        credentials: "include",
+    });
+    if (!res.ok) throw new Error(`Erreur ${res.status}`);
+
+    const data = await res.json();
+    return {
+        products: (data.products ?? []) as Product[],
+        hasMore: Boolean(data.hasMore),
+    };
+}
+
 export function useProductList({
     initialProducts,
     categorySlug,
@@ -18,40 +41,33 @@ export function useProductList({
     sortOption,
     hideOutOfStock = false,
 }: UseProductListOptions) {
-    const { products: liveProducts, hasMore, fetchProducts } = useProductsContext();
     const [products, setProducts] = useState<Product[]>(initialProducts);
+    const [hasMore, setHasMore] = useState(initialProducts.length >= PAGE_SIZE);
     const [page, setPage] = useState(0);
+    const latestRequest = useRef(0);
 
     useEffect(() => {
         setPage(0);
-        fetchProducts(24, true, 0, undefined, categorySlug || undefined);
-    }, [categorySlug, fetchProducts]);
+    }, [categorySlug]);
 
     useEffect(() => {
-        if (page === 0) return;
-        fetchProducts(24, true, page * 24, undefined, categorySlug || undefined);
-    }, [page, fetchProducts]);
+        const requestId = ++latestRequest.current;
 
-    useEffect(() => {
-        if (!liveProducts) return;
-
-        if (page === 0) {
-            setProducts(liveProducts);
-        } else {
-            setProducts((prev) => {
-                const seen = new Set(prev.map((p) => p.id));
-                const uniqueNew = liveProducts.filter((p) => !seen.has(p.id));
-                return [...prev, ...uniqueNew];
-            });
-        }
-    }, [liveProducts, page]);
+        fetchProductPage(page, categorySlug)
+            .then((result) => {
+                if (requestId !== latestRequest.current) return;
+                setHasMore(result.hasMore);
+                setProducts((prev) => {
+                    if (page === 0) return result.products;
+                    const seen = new Set(prev.map((p) => p.id));
+                    return [...prev, ...result.products.filter((p) => !seen.has(p.id))];
+                });
+            })
+            .catch(() => {});
+    }, [categorySlug, page]);
 
     const sorted = useMemo(() => {
         let result = products;
-
-        if (categorySlug && categorySlug !== "all") {
-            result = result.filter((p) => p.categories?.some((cat) => cat.slug === categorySlug));
-        }
 
         if (selectedCollection && selectedCollection !== "all") {
             const colId = parseInt(selectedCollection);
@@ -75,7 +91,7 @@ export function useProductList({
                 default: return 0;
             }
         });
-    }, [products, categorySlug, selectedCollection, sortOption, hideOutOfStock]);
+    }, [products, selectedCollection, sortOption, hideOutOfStock]);
 
     return { sorted, products, page, setPage, hasMore };
 }

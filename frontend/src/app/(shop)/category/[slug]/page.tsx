@@ -4,7 +4,7 @@ import { getCategoryBySlug } from "@/lib/api/category";
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import { Category } from "@/types/Category";
-import { SITE_URL, BRAND_NAME } from "@/lib/seo/seo";
+import { SITE_URL, BRAND_NAME, DEFAULT_OG_IMAGE } from "@/lib/seo/seo";
 import { cfImageUrl, OG_IMAGE_WIDTH } from "@/lib/utils/cfImage";
 
 type Props = {
@@ -58,7 +58,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
             url: `/category/${slug}`,
             title: `${category.name} artisanaux faits main - Sacs à Bonheurs`,
             description,
-            images: ogImage ? [{ url: ogImage, alt: category.name }] : undefined,
+            images: ogImage ? [{ url: ogImage, alt: category.name }] : [DEFAULT_OG_IMAGE],
             siteName: BRAND_NAME,
             locale: "fr_FR",
         },

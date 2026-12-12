@@ -1,7 +1,7 @@
 import ProductClient from "@/components/features/Product/ProductClient";
 import { getProductBySlug, getProducts } from "@/lib/api/product";
 import { Product } from "@/types/Product";
-import { SITE_URL, BRAND_NAME } from "@/lib/seo/seo";
+import { SITE_URL, BRAND_NAME, DEFAULT_OG_IMAGE } from "@/lib/seo/seo";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cfImageUrl, OG_IMAGE_WIDTH } from "@/lib/utils/cfImage";
@@ -159,7 +159,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
             url: `/products/${slug}`,
             title: product.name,
             description: description ?? undefined,
-            images: images.length ? images : undefined,
+            images: images.length ? images : [DEFAULT_OG_IMAGE],
             siteName: BRAND_NAME,
             locale: "fr_FR",
         },

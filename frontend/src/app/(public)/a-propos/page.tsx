@@ -2,6 +2,7 @@ import BreadCrumb from "@/components/shared/BreadCrumb";
 import CfImage from "@/components/shared/CfImage";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { DEFAULT_OPEN_GRAPH } from "@/lib/seo/seo";
 
 export const metadata = {
     title: "À propos - Sacs à Bonheurs",
@@ -9,6 +10,7 @@ export const metadata = {
     keywords: "sacs artisanaux Saint-Nazaire, maroquinerie française, création artisanale Loire-Atlantique",
     alternates: { canonical: "/a-propos" },
     openGraph: {
+        ...DEFAULT_OPEN_GRAPH,
         url: "/a-propos",
         title: "À propos - Sacs à Bonheurs",
         description: "Découvrez Sophie et son atelier de création de sacs artisanaux à Saint-Nazaire. Fabrication française depuis 2021, matériaux de qualité, pièces uniques.",

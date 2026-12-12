@@ -12,7 +12,7 @@ import DynamicBanner from "@/components/features/layout/DynamicBanner";
 import { AppProvider } from "@/components/shared/AppProvider";
 import Header from "@/components/features/layout/Header";
 import { getCategoryLinks } from "@/lib/api/category";
-import { SITE_URL, BRAND_NAME } from "@/lib/seo/seo";
+import { SITE_URL, DEFAULT_OPEN_GRAPH } from "@/lib/seo/seo";
 
 const montserrat = Montserrat({
   variable: "--font-montserrat",
@@ -30,16 +30,12 @@ export const metadata: Metadata = {
   title: "Sacs à Bonheurs",
   description:
     "Sacs faits main en France, alliant savoir-faire, passion et qualité. Découvrez une boutique artisanale dédiée à l'élégance durable.",
-  // Open Graph defaults — pages override title/url/images/type per page via generateMetadata.
   openGraph: {
-    type: "website",
+    ...DEFAULT_OPEN_GRAPH,
     url: SITE_URL,
     title: "Sacs à Bonheurs – Élégance artisanale",
     description:
       "Sacs faits main en France, alliant savoir-faire, passion et qualité. Découvrez une boutique artisanale dédiée à l'élégance durable.",
-    images: [{ url: "/assets/og_image.jpg", width: 1200, height: 628, alt: BRAND_NAME }],
-    siteName: BRAND_NAME,
-    locale: "fr_FR",
   },
 };
 
@@ -69,8 +65,6 @@ export default async function RootLayout({
             ]
           })
         }} />
-
-        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
         <meta name="p:domain_verify" content="0d5980fefc0d08a7d2e20f4725055da8" />
 

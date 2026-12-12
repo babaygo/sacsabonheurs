@@ -4,6 +4,7 @@ import { Metadata } from "next";
 import CfImage from "@/components/shared/CfImage";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
+import { DEFAULT_OPEN_GRAPH } from "@/lib/seo/seo";
 
 export const metadata: Metadata = {
     title: "Collections — Liège, Jacquard, Suédine | Sacs à Bonheurs",
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
         "Explorez les collections de Sacs à Bonheurs : des sacs artisanaux faits main en Loire-Atlantique. Liège naturel & vegan, Jacquard élégant, Suédine douce.",
     alternates: { canonical: "/collections" },
     openGraph: {
+        ...DEFAULT_OPEN_GRAPH,
         url: "/collections",
         title: "Nos Collections — Sacs à Bonheurs",
         description:

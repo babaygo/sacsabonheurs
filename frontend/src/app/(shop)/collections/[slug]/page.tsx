@@ -2,6 +2,7 @@ import CollectionClient from "@/components/features/Collection/CollectionClient"
 import { getCollectionBySlug, getCollections } from "@/lib/api/collection";
 import { buildFaqSchema, getCollectionFaq } from "@/lib/seo/collectionFaq";
 import { Metadata } from "next";
+import { DEFAULT_OG_IMAGE } from "@/lib/seo/seo";
 import { notFound } from "next/navigation";
 
 interface Props {
@@ -28,7 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
             description: collection.metaDescription,
             images: collection.heroImage
                 ? [{ url: collection.heroImage, width: 1200, height: 630, alt: collection.title }]
-                : [],
+                : [DEFAULT_OG_IMAGE],
             siteName: "Sacs à Bonheurs",
             locale: "fr_FR",
         },

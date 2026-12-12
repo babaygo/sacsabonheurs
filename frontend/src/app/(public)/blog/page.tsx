@@ -6,6 +6,7 @@ import { Article } from "@/types/Article";
 import { getArticles } from "@/lib/api/article";
 import { MoveRight } from "lucide-react";
 import BlogListClient from "../../../components/features/Blog/BlogListClient";
+import { DEFAULT_OPEN_GRAPH } from "@/lib/seo/seo";
 
 export const revalidate = 60;
 
@@ -15,6 +16,7 @@ export const metadata: Metadata = {
     keywords: "blog sacs, conseils mode, sacs artisanaux, tendances mode, matériaux durables, entretien sacs, histoire de la maroquinerie, interviews artisans, nouveautés sacs à bonheurs",
     alternates: { canonical: "/blog" },
     openGraph: {
+        ...DEFAULT_OPEN_GRAPH,
         url: "/blog",
         title: "Blog - Sacs à Bonheurs",
         description: "Plongez dans l'univers de la maroquinerie durable. Tendances, coulisses de l'atelier et conseils pour adopter une consommation responsable.",

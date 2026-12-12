@@ -3,7 +3,7 @@ import BreadCrumb from "@/components/shared/BreadCrumb";
 import ProductFiltersClient from "@/components/features/Product/ProductsFilters/ProductFiltersClient";
 import { getProducts } from "@/lib/api/product";
 import { getCategoryLinks } from "@/lib/api/category";
-import { SITE_URL } from "@/lib/seo/seo";
+import { SITE_URL, DEFAULT_OPEN_GRAPH } from "@/lib/seo/seo";
 
 export const metadata = {
     title: "Sacs artisanaux faits main en France — liège, jacquard, suédine | Sacs à Bonheurs",
@@ -11,6 +11,7 @@ export const metadata = {
         "La boutique de Sacs à Bonheurs : sacs et pochettes cousus main à Saint-Nazaire en liège vegan, jacquard et suédine. Pièces uniques, prix accessibles, livraison en France.",
     alternates: { canonical: "/boutique" },
     openGraph: {
+        ...DEFAULT_OPEN_GRAPH,
         url: "/boutique",
         title: "Sacs artisanaux faits main en France — liège, jacquard, suédine | Sacs à Bonheurs",
         description:

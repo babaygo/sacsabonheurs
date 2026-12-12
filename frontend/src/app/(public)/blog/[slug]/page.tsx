@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Article } from "@/types/Article";
 import { getArticleBySlug, getAllArticles } from "@/lib/api/article";
 import { enrichArticleContent } from "@/lib/utils/richText";
+import { SITE_URL, LOGO_URL, DEFAULT_OG_IMAGE } from "@/lib/seo/seo";
 
 export const revalidate = 60;
 
@@ -37,7 +38,7 @@ export async function generateMetadata({
             url: `/blog/${slug}`,
             title: article.title,
             description: article.excerpt,
-            ...(article.image && { images: [article.image] }),
+            images: article.image ? [article.image] : [DEFAULT_OG_IMAGE],
             siteName: "Sacs à Bonheurs",
             locale: "fr_FR",
             publishedTime: new Date(article.createdAt).toISOString(),
@@ -65,16 +66,16 @@ function buildArticleSchema(article: Article) {
         author: {
             "@type": "Organization",
             name: article.author,
-            url: "https://sacsabonheurs.fr",
+            url: SITE_URL,
         },
         publisher: {
             "@type": "Organization",
             name: "Sacs à Bonheurs",
             logo: {
                 "@type": "ImageObject",
-                url: "https://sacsabonheurs.fr/logo.png",
-                width: 200,
-                height: 60,
+                url: LOGO_URL,
+                width: 192,
+                height: 192,
             },
         },
     };
