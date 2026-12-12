@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { Category, CategoryLink } from "@/types/Category";
 import { getBaseUrl } from "../utils/getBaseUrl";
 
@@ -11,19 +12,16 @@ export async function getCategoryLinks(): Promise<CategoryLink[]> {
 }
 
 export async function getCategoryBySlug(slug: string): Promise<Category | null> {
-    try {
-        const categories = await getCategories();
-        return categories.find((c) => c.slug === slug) ?? null;
-    } catch {
-        return null;
-    }
+    const cached = (await getCategories()).find((c) => c.slug === slug);
+    if (cached) return cached;
+
+    const fresh = await getFreshCategories();
+    return fresh.find((c) => c.slug === slug) ?? null;
 }
 
-export async function getCategories(): Promise<Category[]> {
+async function fetchCategories(init: RequestInit): Promise<Category[]> {
     try {
-        const res = await fetch(`${getBaseUrl()}/api/categories`, {
-            next: { revalidate: 3600 },
-        });
+        const res = await fetch(`${getBaseUrl()}/api/categories`, init);
 
         if (!res.ok) return [];
 
@@ -33,6 +31,12 @@ export async function getCategories(): Promise<Category[]> {
         return [];
     }
 }
+
+export function getCategories(): Promise<Category[]> {
+    return fetchCategories({ next: { revalidate: 3600 } });
+}
+
+const getFreshCategories = cache(() => fetchCategories({ cache: "no-store" }));
 
 export async function getAdminCategories(): Promise<Category[]> {
     try {
